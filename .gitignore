@@ -9,3 +9,5 @@ local.properties
 *.jks
 *.keystore
 *.p12
+# the one exception: the app's signing key, which is locked with a password kept in the repository's secrets
+!signing/tallyfall.p12

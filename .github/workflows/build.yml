@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      HAS_SIGNING_KEY: ${{ secrets.TALLYFALL_KEYSTORE_B64 != '' }}
+      HAS_SIGNING_KEY: ${{ secrets.TALLYFALL_KEYSTORE_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -30,18 +30,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Use the signing key from repository secrets
+      # signing/tallyfall.p12 is locked; its password is the TALLYFALL_KEYSTORE_PASSWORD secret.
+      # Without that secret the build still works, signed with a temporary key.
+      - name: Use the repository's signing key
         if: env.HAS_SIGNING_KEY == 'true'
-        env:
-          KEYSTORE_B64: ${{ secrets.TALLYFALL_KEYSTORE_B64 }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tallyfall.keystore"
-          echo "TALLYFALL_KEYSTORE=$RUNNER_TEMP/tallyfall.keystore" >> "$GITHUB_ENV"
+          echo "TALLYFALL_KEYSTORE=$GITHUB_WORKSPACE/signing/tallyfall.p12" >> "$GITHUB_ENV"
+          echo "SIGNED_WITH=the repository's signing key, so it installs over earlier builds signed the same way" >> "$GITHUB_ENV"
 
       - name: Build the APK
         env:
           TALLYFALL_KEYSTORE_PASSWORD: ${{ secrets.TALLYFALL_KEYSTORE_PASSWORD }}
-          TALLYFALL_KEY_ALIAS: ${{ secrets.TALLYFALL_KEY_ALIAS }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
@@ -58,5 +57,5 @@ jobs:
         run: |
           gh release create "build-${{ github.run_number }}" Tallyfall.apk \
             --title "Tallyfall build ${{ github.run_number }}" \
-            --notes "Download Tallyfall.apk on your Android phone and open it to install." \
+            --notes "Download Tallyfall.apk on your Android phone and open it to install. Signed with ${SIGNED_WITH:-a temporary key, so uninstall any earlier build first}." \
             --target "$GITHUB_SHA"

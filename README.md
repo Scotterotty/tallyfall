@@ -23,15 +23,11 @@ The app works offline and asks for no internet access. Your game in progress and
 
 ## Signing and updates
 
-Without a signing key of your own, each build is signed with a temporary key made during that build. Android only installs an update over an existing app when both are signed with the same key, so to move to a newer build you would uninstall the old one first, which clears saved scores.
+Android only installs an update over an existing app when both are signed with the same key.
 
-To keep one key across builds, create a keystore and add these repository secrets (Settings, Secrets and variables, Actions):
+The app's signing key is `signing/tallyfall.p12`. The file is locked with a password that is not in the repository: it is the Actions secret `TALLYFALL_KEYSTORE_PASSWORD` (Settings, Secrets and variables, Actions). With that secret in place, every build is signed with the same key and installs over the last one, keeping saved scores.
 
-| Secret | Value |
-| --- | --- |
-| `TALLYFALL_KEYSTORE_B64` | the keystore file, base64 encoded |
-| `TALLYFALL_KEYSTORE_PASSWORD` | its password (used for both the store and the key) |
-| `TALLYFALL_KEY_ALIAS` | the key's alias (optional, defaults to `tallyfall`) |
+Without the secret, for example in a fork, the build still works but is signed with a temporary key made during that build, so it cannot update an existing install.
 
 ## Layout
 
