@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tallyfall</title>
+<meta name="claude:search" content="Tallyfall is an original number-drop puzzle game for phones, in the same genre as Drop 7. You drop numbered tiles into a 7 by 7 well; a tile pops when its number equals the count of tiles in its row or column, clay tiles crack open, and waves of clay rise from below. Bright enamel tiles on a deep teal board, with chain reactions, particles and synthesized sound.">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{ /* one world, one theme: enamel tiles in a deep teal well; numerals are cut out in the board's own ink. Layout: header, score row, board fills the rest, wave meter under the thumb. */
+  --ink:#10262D; --well:#0A1C22; --panel:#18353F; --line:#27505C; --text:#F3EBDD; --muted:#8FA9AE; --accent:#FFD84D; --alarm:#FF6B6B;
+  --t1:#FF6B6B; --t2:#FFA24C; --t3:#FFD84D; --t4:#8EE05A; --t5:#45D9C8; --t6:#5AA9FF; --t7:#D08CFF; --clay:#EADFCB;
+  --display:"Bagel Fat One","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif; --body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.4;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding:0 16px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.tile{--c:var(--t1);width:34px;aspect-ratio:1;border-radius:30%;display:grid;place-items:center;flex:none;font-family:var(--display);font-size:20px;line-height:1;color:var(--ink);background:linear-gradient(color-mix(in srgb,var(--c),#fff 16%),var(--c));box-shadow:0 3px 0 color-mix(in srgb,var(--c),#000 30%),0 5px 0 rgba(0,0,0,.25)}
+.tile[data-n="2"]{--c:var(--t2)}.tile[data-n="3"]{--c:var(--t3)}.tile[data-n="4"]{--c:var(--t4)}.tile[data-n="5"]{--c:var(--t5)}.tile[data-n="6"]{--c:var(--t6)}.tile[data-n="7"]{--c:var(--t7)}
+.tile.clay{--c:var(--clay);color:#7a6a52}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+.top{display:flex;align-items:center;gap:6px;height:48px;flex:none;--claude-color:var(--text);--claude-background:var(--panel);--claude-radius:12px;--claude-height:36px;--claude-font-family:var(--body)}
+.mark{font-family:var(--display);font-weight:400;font-size:24px;letter-spacing:.01em;margin-right:auto;color:var(--text)}
+.mark b{font-weight:400;color:var(--accent)}
+.ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--muted)}
+.ib:hover{background:var(--panel);color:var(--text)}
+.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#btnSound[aria-pressed="false"] .on,#btnSound[aria-pressed="true"] .off{display:none}
+</style>
+<claude-header class="top">
+  <h1 class="mark">Tally<b>fall</b></h1>
+  <button class="ib" id="btnSound" aria-pressed="true" aria-label="Sound">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.500 9.5z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg>
+  </button>
+  <button class="ib" id="btnHelp" aria-label="How to play">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.700 2.200c-.800.450-1.200 1-1.200 1.800"/><path d="M12 17v.010"/></svg>
+  </button>
+  <button class="ib" id="btnMenu" aria-label="New game">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800"/><path d="M4 4.500v4.500h4.500"/></svg>
+  </button>
+</claude-header>
+
+<style>
+.hud{display:flex;align-items:flex-end;gap:14px;flex:none;padding:2px 0 8px}
+.lab{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.score{flex:1;min-width:0}
+#score{font-family:var(--display);font-size:clamp(34px,10.500vw,46px);line-height:1;font-variant-numeric:tabular-nums;display:inline-block;transform-origin:left bottom}
+#score.bump{animation:bump .22s ease-out}
+@keyframes bump{30%{transform:scale(1.09);color:var(--accent)}}
+.side{display:flex;gap:16px;align-items:flex-end}
+.stat b{display:block;font-family:var(--display);font-weight:400;font-size:19px;line-height:1.150;font-variant-numeric:tabular-nums}
+.nextbox{display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:5px}
+.nextbox .tile{width:30px;font-size:18px}
+</style>
+<section class="hud" aria-label="Score">
+  <div class="score"><div class="lab">Score</div><div id="score" aria-live="off">0</div></div>
+  <div class="side">
+    <div class="stat"><span class="lab">Best</span><b id="best">0</b></div>
+    <div class="stat"><span class="lab">Wave</span><b id="wave">1</b></div>
+    <div class="nextbox"><span class="lab">Next</span><div class="tile" id="nextTile" data-n="1">1</div></div>
+  </div>
+</section>
+
+<style>
+#stage{flex:1;min-height:0;position:relative;touch-action:none;cursor:pointer;margin:0 -8px}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+</style>
+<main id="stage" aria-label="Game board. Drag to aim, lift to drop. Keys: arrows to aim, space to drop.">
+  <canvas id="cv"></canvas>
+</main>
+
+<style>
+.foot{flex:none;padding:8px 0 14px;display:flex;flex-direction:column;gap:7px;min-height:58px}
+#meter{display:flex;gap:3px;height:8px}
+#meter i{flex:1;border-radius:3px;background:var(--panel);transition:background .2s,transform .2s}
+#meter i.on{background:var(--accent)}
+.foot.low #meter i.on{background:var(--alarm)}
+#meterText{font-size:13px;color:var(--muted);text-align:center;text-wrap:balance}
+#meterText b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.foot.low #meterText b{color:var(--alarm)}
+</style>
+<footer class="foot" id="foot">
+  <div id="meter" aria-hidden="true"></div>
+  <p id="meterText"></p>
+</footer>
+
+<style>
+.veil{position:fixed;inset:0;z-index:5;background:rgba(6,18,22,.72);display:flex;align-items:flex-end;justify-content:center;padding:16px;animation:fade .18s ease-out}
+.sheet{width:100%;max-width:440px;max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:22px 20px 20px;display:flex;flex-direction:column;gap:16px;animation:rise .28s cubic-bezier(.2,1.2,.4,1)}
+@keyframes fade{from{opacity:0}}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+@media (min-height:640px){.veil{align-items:center}}
+.sheet h2{font-family:var(--display);font-weight:400;font-size:28px;line-height:1.100;text-wrap:balance}
+.sheet p{color:var(--muted)}
+.btn{height:52px;border-radius:16px;font-weight:700;font-size:16px;background:var(--accent);color:var(--ink);box-shadow:0 4px 0 #b8952a;width:100%}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b8952a}
+.btn.quiet{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1.500px var(--line);height:46px}
+.btn.quiet:active{transform:none;background:var(--ink)}
+.modes{display:grid;gap:10px}
+.mode{text-align:left;padding:12px 14px;border-radius:16px;box-shadow:inset 0 0 0 1.500px var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
+.mode strong{font-family:var(--display);font-weight:400;font-size:19px}
+.mode span{grid-column:1;font-size:13px;color:var(--muted)}
+.mode em{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:12px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.mode em b{display:block;font-family:var(--display);font-weight:400;font-size:17px;color:var(--text)}
+.mode[aria-checked="true"]{box-shadow:inset 0 0 0 2px var(--accent);background:rgba(255,216,77,.07)}
+.rules{list-style:none;padding:0;display:grid;gap:14px}
+.rules li{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;font-size:14px;color:var(--text)}
+.rules small{display:block;color:var(--muted);font-size:13px}
+.demo{display:flex;gap:4px;justify-content:center;align-items:flex-end;padding-bottom:5px}
+.demo .tile{width:28px;font-size:16px}
+.demo .stack{display:flex;flex-direction:column-reverse;gap:6px}
+.demo .hot{outline:2px solid var(--text);outline-offset:2px}
+.demo .arrow{color:var(--muted);font-size:16px;align-self:center}
+.big{font-family:var(--display);font-size:54px;line-height:1;font-variant-numeric:tabular-nums}
+.badge{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--accent);padding:4px 10px;border-radius:999px}
+.facts{display:flex;gap:22px}
+.facts .stat b{font-size:22px}
+</style>
+
+<div class="veil" id="sheetMenu" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <h2 id="menuTitle">New game</h2>
+    <div class="modes" role="radiogroup" aria-label="Mode">
+      <button class="mode" role="radio" data-mode="steady" aria-checked="true"><strong>Steady</strong><span>Waves start 28 drops apart and close in to 5.</span><em>Best<b id="bestSteady">0</b></em></button>
+      <button class="mode" role="radio" data-mode="surge" aria-checked="false"><strong>Surge</strong><span>A wave every 5 drops from the first move.</span><em>Best<b id="bestSurge">0</b></em></button>
+    </div>
+    <button class="btn" id="btnStart">Start a new game</button>
+    <button class="btn quiet" id="btnBack">Back to my game</button>
+  </div>
+</div>
+
+<div class="veil" id="sheetHelp" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">How to play</h2>
+    <ul class="rules">
+      <li><div class="demo"><div class="tile" data-n="6">6</div><div class="tile hot" data-n="3">3</div><div class="tile" data-n="5">5</div></div>
+        <div>A tile pops when its number equals the tiles in its row. <small>Only tiles touching side by side count. A gap ends the row.</small></div></li>
+      <li><div class="demo"><div class="stack"><div class="tile" data-n="7">7</div><div class="tile" data-n="4">4</div><div class="tile hot" data-n="3">3</div></div></div>
+        <div>Or when it equals the height of its column. <small>This 3 sits in a column of three.</small></div></li>
+      <li><div class="demo"><div class="tile clay"></div><span class="arrow">›</span><div class="tile clay">
+          <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M7 2l4 8-3 4 6 5-2 7M11 10l6-3 4 4" fill="none" stroke="#6b5a42" stroke-width="1.600" stroke-linejoin="round"/></svg></div><span class="arrow">›</span><div class="tile" data-n="5">5</div></div>
+        <div>Clay hides a number. <small>Each pop next to it chips it. Two chips and the number shows.</small></div></li>
+      <li><div class="demo"><div class="tile clay"></div><div class="tile clay"></div><div class="tile clay"></div></div>
+        <div>Waves of clay rise from below. <small>The meter counts the drops you have left. If a wave pushes a tile over the top, the game ends.</small></div></li>
+      <li><div class="demo"><div class="tile" data-n="2">2</div><span class="arrow">›</span><div class="tile" data-n="4">4</div><span class="arrow">›</span><div class="tile" data-n="1">1</div></div>
+        <div>Pops that set off more pops are chains. <small>Each step is worth far more: 10, 50, 120, 220 a tile.</small></div></li>
+    </ul>
+    <button class="btn" id="btnHelpClose">Got it</button>
+  </div>
+</div>
+
+<div class="veil" id="sheetOver" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+    <span class="badge" id="overBadge" hidden>New best</span>
+    <div><div class="lab" id="overTitle">The well is full. Final score</div><div class="big" id="overScore">0</div></div>
+    <div class="facts">
+      <div class="stat"><span class="lab">Wave</span><b id="overWave">1</b></div>
+      <div class="stat"><span class="lab">Best chain</span><b id="overChain">0</b></div>
+      <div class="stat"><span class="lab">Tiles popped</span><b id="overPops">0</b></div>
+    </div>
+    <button class="btn" id="btnAgain">Play again</button>
+    <button class="btn quiet" id="btnMode">Change mode</button>
+  </div>
+</div>
+
+</div>
+<script src="core.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

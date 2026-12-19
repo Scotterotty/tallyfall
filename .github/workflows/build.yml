@@ -1,0 +1,62 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to attach the APK to a release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_SIGNING_KEY: ${{ secrets.TALLYFALL_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the game rules
+        run: node tests/core.test.js
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Use the signing key from repository secrets
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.TALLYFALL_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tallyfall.keystore"
+          echo "TALLYFALL_KEYSTORE=$RUNNER_TEMP/tallyfall.keystore" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        env:
+          TALLYFALL_KEYSTORE_PASSWORD: ${{ secrets.TALLYFALL_KEYSTORE_PASSWORD }}
+          TALLYFALL_KEY_ALIAS: ${{ secrets.TALLYFALL_KEY_ALIAS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk Tallyfall.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tallyfall-apk
+          path: Tallyfall.apk
+
+      - name: Publish a release with the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" Tallyfall.apk \
+            --title "Tallyfall build ${{ github.run_number }}" \
+            --notes "Download Tallyfall.apk on your Android phone and open it to install." \
+            --target "$GITHUB_SHA"

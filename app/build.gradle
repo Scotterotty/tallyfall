@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Each GitHub Actions run gets a higher build number, so a newer APK can install over an older one.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+// Optional: your own signing key, supplied by the workflow from repository secrets (see README).
+def keystorePath = System.getenv('TALLYFALL_KEYSTORE')
+
+android {
+    namespace 'app.tallyfall'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.tallyfall'
+        minSdk 24
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('TALLYFALL_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('TALLYFALL_KEY_ALIAS') ?: 'tallyfall'
+                keyPassword System.getenv('TALLYFALL_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
