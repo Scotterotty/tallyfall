@@ -30,18 +30,22 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 <div id="app">
 
 <style>
-.top{display:flex;align-items:center;gap:6px;height:48px;flex:none;--claude-color:var(--text);--claude-background:var(--panel);--claude-radius:12px;--claude-height:36px;--claude-font-family:var(--body)}
-.mark{font-family:var(--display);font-weight:400;font-size:24px;letter-spacing:.01em;margin-right:auto;color:var(--text)}
+.top{display:flex;align-items:center;gap:4px;height:48px;flex:none;--claude-color:var(--text);--claude-background:var(--panel);--claude-radius:12px;--claude-height:36px;--claude-font-family:var(--body)}
+.mark{font-family:var(--display);font-weight:400;font-size:clamp(19px,5.6vw,24px);white-space:nowrap;letter-spacing:.01em;margin-right:auto;color:var(--text)}
 .mark b{font-weight:400;color:var(--accent)}
 .ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--muted)}
 .ib:hover{background:var(--panel);color:var(--text)}
 .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#btnSound[aria-pressed="false"] .on,#btnSound[aria-pressed="true"] .off{display:none}
+#btnSound[aria-pressed="false"] .on,#btnSound[aria-pressed="true"] .off,#btnHaptic[aria-pressed="false"] .on,#btnHaptic[aria-pressed="true"] .off{display:none}
+.ib[aria-pressed="false"]{color:color-mix(in srgb,var(--muted),var(--ink) 35%)}
 </style>
 <claude-header class="top">
   <h1 class="mark">Tally<b>fall</b></h1>
   <button class="ib" id="btnSound" aria-pressed="true" aria-label="Sound">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.500 9.5z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg>
+  </button>
+  <button class="ib" id="btnHaptic" aria-pressed="true" aria-label="Vibration" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="4" width="7" height="16" rx="2"/><path class="on" d="M5 9v6M2 10.5v3M19 9v6M22 10.5v3"/><path class="off" d="M3.5 4.5l17 15"/></svg>
   </button>
   <button class="ib" id="btnHelp" aria-label="How to play">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.700 2.200c-.800.450-1.200 1-1.200 1.800"/><path d="M12 17v.010"/></svg>

@@ -19,7 +19,7 @@
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* play on without saving */ } }
   };
   const PREFS = 'tallyfall.prefs.v1', SAVE = 'tallyfall.game.v1';
-  const prefs = Object.assign({ muted: false, mode: 'steady', coached: false, best: {} }, store.get(PREFS) || {});
+  const prefs = Object.assign({ muted: false, haptics: true, mode: 'steady', coached: false, best: {} }, store.get(PREFS) || {});
   prefs.best = Object.assign({ steady: 0, surge: 0 }, prefs.best || {});
 
   /* ---------- sound: everything is synthesized, nothing is loaded ---------- */
@@ -96,7 +96,8 @@
       tick: function () { tone({ f: 880, dur: 0.04, vol: 0.06, type: 'triangle' }); }
     };
   })();
-  function buzz(p) { if (calm) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* no haptics here */ } }
+  const canBuzz = typeof navigator.vibrate === 'function';
+  function buzz(p) { if (calm || !prefs.haptics || !canBuzz) return; try { navigator.vibrate(p); } catch (e) { /* no haptics here */ } }
 
   /* ---------- canvas, layout, sprites ---------- */
   const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
@@ -563,6 +564,18 @@
     if (!prefs.muted) { Sfx.unlock(); setTimeout(function () { Sfx.pop(2); }, 60); }
   });
 
+  function paintHaptic() {
+    const b = $('btnHaptic');
+    b.hidden = !canBuzz || calm;                  // only shown where the device can vibrate
+    b.setAttribute('aria-pressed', String(!!prefs.haptics));
+    b.setAttribute('aria-label', prefs.haptics ? 'Vibration is on' : 'Vibration is off');
+  }
+  $('btnHaptic').addEventListener('click', function () {
+    prefs.haptics = !prefs.haptics; store.set(PREFS, prefs); paintHaptic();
+    Sfx.unlock(); Sfx.tick();
+    if (prefs.haptics) buzz(25);
+  });
+
   /* ---------- input ---------- */
   let pid = null;
   function colAt(e) {
@@ -609,7 +622,7 @@
   function boot(data) {
     const saved = (data && data.state) || store.get(SAVE);
     const good = saved && saved.v === 1 && !saved.over && MODES[saved.mode] && Array.isArray(saved.cols) && saved.cols.length === W && saved.cur && saved.next;
-    paintSound();
+    paintSound(); paintHaptic();
     layout();
     if (good) { state = saved; reconcile(); syncView(); }
     else start(prefs.mode);
