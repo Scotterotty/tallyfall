@@ -71,6 +71,7 @@
     return {
       unlock: unlock,
       aim: function () { tone({ f: 620, dur: 0.03, vol: 0.035, type: 'triangle' }); },
+      mark: function (n) { tone({ f: hz(Math.min((n - 1) * 2, 12)) / 2, dur: 0.1, vol: 0.07, type: 'triangle' }); },
       release: function () { tone({ f: 300, to: 140, dur: 0.09, vol: 0.12 }); },
       land: function (depth) { tone({ f: 150 - depth * 6, to: 60, dur: 0.12, vol: 0.3 }); noise({ f: 500, dur: 0.05, vol: 0.12, type: 'lowpass' }); },
       thud: function () { tone({ f: 110, to: 55, dur: 0.1, vol: 0.2 }); },
@@ -374,6 +375,12 @@
   }
 
   /* ---------- playing back a move ---------- */
+  // Pacing of a pop, in milliseconds. Raise these to slow chains down, lower them to speed up.
+  const TELL_IN = 100;     // matched tiles light up
+  const TELL_HOLD = 210;   // ...and hold so the match can be read
+  const POP_OUT = 160;     // each tile swells and fades
+  const AFTER_POP = 130;   // pause before the tiles above fall
+  const SETTLE = 140;      // pause after they land, before the next step of a chain
   const play = {
     drop: async function (ev) {
       const sp = addSprite(ev, ev.c, LAUNCH_Y), from = LAUNCH_Y, dist = from - ev.r;
@@ -395,27 +402,36 @@
       }
       noteIdx = Math.max(noteIdx, (ev.chain - 1) * 2);
       const order = ev.tiles.slice().sort(function (a, b) { return a.r - b.r || a.c - b.c; });
-      const gap = order.length > 1 ? Math.min(48, 190 / order.length) : 0;
+
+      // The tell: every tile that is about to pop lights up together and holds for a beat,
+      // so the player can see what matched before anything disappears.
+      const marked = order.map(function (t) { return sprites.get(t.id); }).filter(Boolean);
+      Sfx.mark(ev.chain);
+      await tween(TELL_IN, function (p) { marked.forEach(function (sp) { sp.flash = 0.5 * p; sp.k = 1 + 0.12 * p; }); }, easeOut);
+      await tween(TELL_HOLD, function (p) { marked.forEach(function (sp) { sp.k = 1.12 + (calm ? 0 : 0.035 * Math.sin(p * Math.PI)); }); });
+
+      // The pop: one tile after another, each swelling and fading instead of blinking out.
+      const gap = order.length > 1 ? Math.min(80, 280 / order.length) : 0;
       const jobs = order.map(function (t, i) {
         const sp = sprites.get(t.id);
-        return tween(85, function (p) { if (sp) { sp.flash = p; sp.k = 1 + 0.2 * p; } }, easeOut, i * gap).then(function () {
+        return wait(i * gap).then(function () {
           Sfx.pop(noteIdx++);
-          sprites.delete(t.id);
           burst(px(t.c), py(t.r), COLORS[t.n], 9 + Math.min(ev.chain * 2, 10), 34 + ev.chain * 4);
           ring(px(t.c), py(t.r), COLORS[t.n]);
           view.score += ev.pts; bumpScore();
-        });
+          return tween(POP_OUT, function (p) { if (sp) { sp.flash = 0.5 + 0.5 * p; sp.k = 1.12 + 0.3 * p; sp.a = 1 - p; } }, easeOut);
+        }).then(function () { sprites.delete(t.id); });
       });
       ev.cracks.forEach(function (k) {
         const sp = sprites.get(k.id); if (!sp) return;
-        jobs.push(wait(95).then(function () {
+        jobs.push(wait(70).then(function () {
           sp.s = k.s;
           Sfx.crack();
           burst(px(k.c), py(k.r), CLAY, 6, 24);
           tween(240, function (p) { sp.jx = p >= 1 ? 0 : Math.sin(p * 18) * (1 - p) * cell * 0.07; });
           if (k.s === 0) {
             Sfx.reveal(noteIdx);
-            return tween(260, function (p) { sp.flash = 1 - p; sp.k = 1 + 0.16 * (1 - p); }, easeOut);
+            return tween(340, function (p) { sp.flash = 1 - p; sp.k = 1 + 0.16 * (1 - p); }, easeOut);
           }
         }));
       });
@@ -426,16 +442,16 @@
       buzz(ev.chain >= 2 ? [12, 20, 16] : 10);
       hud();
       if (ev.falls.length) {
-        await wait(60);
+        await wait(AFTER_POP);
         await Promise.all(ev.falls.map(function (f) {
           const sp = sprites.get(f.id); if (!sp) return null;
-          return tween(80 + 45 * Math.sqrt(f.from - f.to), function (p) { sp.y = f.from + (f.to - f.from) * p; }, easeIn).then(function () {
+          return tween(100 + 55 * Math.sqrt(f.from - f.to), function (p) { sp.y = f.from + (f.to - f.from) * p; }, easeIn).then(function () {
             tween(220, function (p) { const e = p >= 1 ? 0 : Math.exp(-5 * p) * Math.cos(p * 11); sp.qx = 1 + 0.12 * e; sp.qy = 1 - 0.12 * e; });
           });
         }));
         Sfx.thud();
-        await wait(90);
-      } else await wait(110);
+        await wait(SETTLE);
+      } else await wait(AFTER_POP + 40);
     },
     sweep: async function (ev) {
       view.score += ev.pts; bumpScore(); Sfx.sweep(); buzz([20, 30, 20, 30, 40]);
